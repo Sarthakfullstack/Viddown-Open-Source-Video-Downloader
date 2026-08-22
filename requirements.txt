@@ -1,0 +1,8 @@
+yt-dlp>=2026.8.19
+customtkinter>=6.0.0
+pillow>=12.3.0
+imageio-ffmpeg>=0.6.0
+mutagen>=1.48.1
+static-ffmpeg>=3.0
+requests>=2.34.2
+darkdetect>=0.8.0
