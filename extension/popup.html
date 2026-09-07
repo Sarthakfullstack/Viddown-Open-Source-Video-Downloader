@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YT-DLP Downloader</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="header">
+    <div class="logo">
+      <span class="badge">YT-DLP</span>
+      <span class="title">Downloader</span>
+    </div>
+    <div id="bridge-status" class="status-indicator offline">
+      <span class="dot"></span>
+      <span id="status-text">Checking...</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tab-info">
+      <div id="video-title" class="video-title">Detecting active page...</div>
+      <div id="video-url" class="video-url">--</div>
+    </div>
+
+    <div class="actions-grid">
+      <button id="btn-download-video" class="btn btn-primary">
+        <span class="icon">🎬</span>
+        <span>Download Video (Best)</span>
+      </button>
+
+      <button id="btn-download-audio" class="btn btn-secondary">
+        <span class="icon">🎵</span>
+        <span>Extract Audio (MP3)</span>
+      </button>
+
+      <button id="btn-send-app" class="btn btn-outline">
+        <span class="icon">📥</span>
+        <span>Open in Desktop Downloader</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <div class="footer">
+    <label class="toggle-container">
+      <input type="checkbox" id="chk-autostart">
+      <span class="toggle-text">Auto-start on send</span>
+    </label>
+    <a href="#" id="link-options" class="settings-link">⚙️ Options</a>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

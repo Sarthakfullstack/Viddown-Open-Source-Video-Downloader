@@ -1,0 +1,38 @@
+"""Theme, color constants and styles for the UI."""
+
+# Accent & Brand Colors
+PRIMARY_COLOR = "#FF0033"        # YouTube Red accent
+PRIMARY_HOVER = "#CC0029"
+SECONDARY_COLOR = "#2A2D34"
+SECONDARY_HOVER = "#3E424B"
+
+# Neutral Dark Palette
+BG_DARK = "#121214"
+SURFACE_DARK = "#1E1F24"
+CARD_BG_DARK = "#262830"
+CARD_BORDER_DARK = "#353842"
+TEXT_PRIMARY_DARK = "#F0F0F5"
+TEXT_SECONDARY_DARK = "#9E9EA7"
+
+# Neutral Light Palette
+BG_LIGHT = "#F4F5F8"
+SURFACE_LIGHT = "#FFFFFF"
+CARD_BG_LIGHT = "#FFFFFF"
+CARD_BORDER_LIGHT = "#E2E4E9"
+TEXT_PRIMARY_LIGHT = "#1C1D21"
+TEXT_SECONDARY_LIGHT = "#6E717C"
+
+# Semantic Status Colors
+COLOR_SUCCESS = "#10B981"
+COLOR_WARNING = "#F59E0B"
+COLOR_DANGER = "#EF4444"
+COLOR_INFO = "#3B82F6"
+
+# Fonts
+FONT_HEADING = ("Segoe UI", 18, "bold")
+FONT_SUBHEADING = ("Segoe UI", 14, "bold")
+FONT_BODY = ("Segoe UI", 12)
+FONT_BODY_BOLD = ("Segoe UI", 12, "bold")
+FONT_SMALL = ("Segoe UI", 10)
+FONT_SMALL_BOLD = ("Segoe UI", 10, "bold")
+FONT_MONO = ("Consolas", 10)
