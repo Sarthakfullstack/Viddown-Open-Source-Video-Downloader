@@ -231,9 +231,17 @@ class SettingsView(ctk.CTkFrame):
         self.opt_cookies.pack(side="left")
         self.opt_cookies.set(config.get("cookies_browser", "none"))
 
+        row2 = ctk.CTkFrame(parent, fg_color="transparent")
+        row2.pack(fill="x", pady=4)
+        ctk.CTkLabel(row2, text="Custom cookies.txt File:", font=FONT_BODY, width=210, anchor="w").pack(side="left")
+        self.entry_custom_cookies = ctk.CTkEntry(row2, height=30, fg_color="#1E1F24", border_width=0)
+        self.entry_custom_cookies.pack(side="left", fill="x", expand=True, padx=(0, 10))
+        self.entry_custom_cookies.insert(0, config.get("custom_cookies_file", ""))
+        ctk.CTkButton(row2, text="Browse", width=80, height=30, fg_color="#374151", hover_color="#4B5563", command=self._browse_cookies).pack(side="right")
+
         ctk.CTkLabel(
             parent,
-            text="Tip: Selecting your browser allows downloading age-restricted videos and 1080p+ streams without logging in manually.",
+            text="Tip: Selecting your browser (or custom cookies.txt) allows downloading age-restricted and members-only videos.",
             font=FONT_SMALL,
             text_color=TEXT_SECONDARY_DARK
         ).pack(anchor="w", pady=(4, 0))
@@ -284,6 +292,12 @@ class SettingsView(ctk.CTkFrame):
             self.entry_custom_ffmpeg.delete(0, "end")
             self.entry_custom_ffmpeg.insert(0, chosen)
 
+    def _browse_cookies(self):
+        chosen = filedialog.askopenfilename(title="Select cookies.txt", filetypes=[("Text Files", "*.txt"), ("All Files", "*.*")])
+        if chosen:
+            self.entry_custom_cookies.delete(0, "end")
+            self.entry_custom_cookies.insert(0, chosen)
+
     def _on_theme_change(self, mode: str):
         ctk.set_appearance_mode(mode)
         config.set("appearance_mode", mode)
@@ -312,6 +326,7 @@ class SettingsView(ctk.CTkFrame):
             "bridge_port": port,
             "auto_start_from_extension": bool(self.chk_auto_start_ext.get()),
             "cookies_browser": self.opt_cookies.get(),
+            "custom_cookies_file": self.entry_custom_cookies.get().strip(),
             "custom_ffmpeg_path": self.entry_custom_ffmpeg.get().strip(),
             "appearance_mode": self.opt_theme.get()
         }

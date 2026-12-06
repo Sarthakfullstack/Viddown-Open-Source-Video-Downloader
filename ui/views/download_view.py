@@ -19,6 +19,7 @@ class DownloadView(ctk.CTkFrame):
         self.log_callback = log_callback
         self.current_video_info: Optional[Dict[str, Any]] = None
         self.active_task: Optional[DownloadTask] = None
+        self.tasks = []
         self.placeholder_img = create_placeholder_image(200, 112)
 
         self._build_ui()
@@ -308,19 +309,26 @@ class DownloadView(ctk.CTkFrame):
         self.video_meta_lbl.configure(text=f"Channel: {uploader}")
 
         dur = data.get("duration_str", "--:--")
-        self.pill_duration.configure(text=f"⏱ {dur}")
+        if data.get("is_playlist"):
+            count = data.get("entries_count", 0)
+            self.pill_duration.configure(text=f"📋 Playlist")
+            self.pill_views.configure(text=f"🎬 {count} videos")
+        else:
+            self.pill_duration.configure(text=f"⏱ {dur}")
+            views = data.get("view_count_str", "0")
+            self.pill_views.configure(text=f"👁 {views} views")
 
-        views = data.get("view_count_str", "0")
-        self.pill_views.configure(text=f"👁 {views} views")
-
-        # Load Thumbnail
+        # Load Thumbnail (marshal back to main Tk thread)
         thumb_url = data.get("thumbnail")
         if thumb_url:
             ThumbnailLoader.load_async(
                 thumb_url,
                 target_size=(200, 112),
-                on_loaded=lambda img: self.thumb_label.configure(image=img)
+                on_loaded=lambda img: self.after(0, lambda i=img: self.thumb_label.configure(image=i)),
+                placeholder=self.placeholder_img
             )
+        else:
+            self.thumb_label.configure(image=self.placeholder_img)
 
         # Update available resolutions
         resolutions = data.get("available_resolutions", [])
@@ -379,16 +387,15 @@ class DownloadView(ctk.CTkFrame):
         title = self.current_video_info.get("title", "Media Download") if self.current_video_info else "Media Download"
         thumb = self.current_video_info.get("thumbnail", "") if self.current_video_info else ""
 
-        # Create progress card
+        # Create progress card and bind task directly so Cancel targets this specific job
         card = ProgressCard(
             self.progress_container,
-            title=title,
-            on_cancel=lambda: self._cancel_current_task()
+            title=title
         )
         card.pack(fill="x", pady=(0, 10))
 
         # Build download task
-        self.active_task = DownloadTask(
+        task = DownloadTask(
             url=url,
             mode=mode,
             quality=quality_val,
@@ -398,14 +405,29 @@ class DownloadView(ctk.CTkFrame):
             embed_subs=embed_subs,
             title=title,
             thumbnail=thumb,
-            on_progress=lambda d: self.after(0, lambda: self._on_task_progress(card, d)),
-            on_finish=lambda res: self.after(0, lambda: self._on_task_finish(card, res)),
-            on_error=lambda err: self.after(0, lambda: self._on_task_error(card, err)),
+            on_progress=lambda d, c=card: self.after(0, lambda d=d, c=c: self._on_task_progress(c, d)),
+            on_finish=lambda res, c=card: self.after(0, lambda res=res, c=c: self._on_task_finish(c, res)),
+            on_error=lambda err, c=card: self.after(0, lambda err=err, c=c: self._on_task_error(c, err)),
             on_log=self.log_callback
         )
+        card.on_cancel = task.cancel
+        self.active_task = task
+        self.tasks.append(task)
 
-        self.active_task.start()
+        task.start()
         card.set_status("STARTING", COLOR_INFO)
+
+    def refresh_defaults(self):
+        """Refreshes folder and defaults after settings are changed."""
+        self.dest_path_lbl.configure(text=config.get("download_directory"))
+        if config.get("embed_thumbnail", True):
+            self.chk_thumb.select()
+        else:
+            self.chk_thumb.deselect()
+        if config.get("embed_subtitles", False):
+            self.chk_subs.select()
+        else:
+            self.chk_subs.deselect()
 
     def _on_task_progress(self, card: ProgressCard, d: Dict[str, Any]):
         card.update_progress(

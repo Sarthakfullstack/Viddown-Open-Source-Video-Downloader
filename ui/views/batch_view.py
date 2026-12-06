@@ -219,11 +219,12 @@ class BatchView(ctk.CTkFrame):
                 audio_quality="320k",
                 playlist_items=pl_items,
                 embed_thumb=bool(self.chk_batch_meta.get()),
-                on_progress=lambda d: self.after(0, lambda: card.update_progress(d.get("percent", 0), d.get("speed_str", ""), d.get("downloaded_str", ""), d.get("total_str", ""), d.get("eta_str", ""), d.get("speed_mbps", 0.0))),
-                on_finish=lambda res: self.after(0, lambda: card.set_completed(res.get("filepath", ""))),
-                on_error=lambda err: self.after(0, lambda: card.set_failed(err)),
+                on_progress=lambda d, c=card: self.after(0, lambda d=d, c=c: c.update_progress(d.get("percent", 0), d.get("speed_str", ""), d.get("downloaded_str", ""), d.get("total_str", ""), d.get("eta_str", ""), d.get("speed_mbps", 0.0))),
+                on_finish=lambda res, c=card: self.after(0, lambda res=res, c=c: c.set_completed(res.get("filepath", ""))),
+                on_error=lambda err, c=card: self.after(0, lambda err=err, c=c: c.set_failed(err)),
                 on_log=self.log_callback
             )
+            card.on_cancel = task.cancel
             task.start()
             self.tasks.append(task)
 
@@ -246,10 +247,11 @@ class BatchView(ctk.CTkFrame):
                     format_ext=fmt,
                     audio_quality="320k",
                     embed_thumb=bool(self.chk_batch_meta.get()),
-                    on_progress=lambda d, c=card: self.after(0, lambda: c.update_progress(d.get("percent", 0), d.get("speed_str", ""), d.get("downloaded_str", ""), d.get("total_str", ""), d.get("eta_str", ""), d.get("speed_mbps", 0.0))),
-                    on_finish=lambda res, c=card: self.after(0, lambda: c.set_completed(res.get("filepath", ""))),
-                    on_error=lambda err, c=card: self.after(0, lambda: c.set_failed(err)),
+                    on_progress=lambda d, c=card: self.after(0, lambda d=d, c=c: c.update_progress(d.get("percent", 0), d.get("speed_str", ""), d.get("downloaded_str", ""), d.get("total_str", ""), d.get("eta_str", ""), d.get("speed_mbps", 0.0))),
+                    on_finish=lambda res, c=card: self.after(0, lambda res=res, c=c: c.set_completed(res.get("filepath", ""))),
+                    on_error=lambda err, c=card: self.after(0, lambda err=err, c=c: c.set_failed(err)),
                     on_log=self.log_callback
                 )
+                card.on_cancel = task.cancel
                 task.start()
                 self.tasks.append(task)

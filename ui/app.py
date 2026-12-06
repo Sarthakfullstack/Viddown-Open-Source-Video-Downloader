@@ -197,8 +197,10 @@ class MainWindow(ctk.CTk):
         self.after(0, update)
 
     def _on_settings_reloaded(self):
-        # Refresh any dynamic components
-        pass
+        # Refresh download view defaults when settings are saved
+        dl_view = self.views.get("download")
+        if dl_view and hasattr(dl_view, "refresh_defaults"):
+            dl_view.refresh_defaults()
 
     def _on_close(self):
         if self.bridge:

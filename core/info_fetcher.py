@@ -1,8 +1,7 @@
 import threading
 from typing import Callable, Optional, Dict, Any, List
 import yt_dlp
-from .config import config
-from .ffmpeg_helper import FFmpegHelper
+from .ytdlp_utils import build_base_ydl_opts
 
 def format_duration(seconds: Optional[int]) -> str:
     if not seconds:
@@ -36,31 +35,7 @@ class InfoFetcher:
             "extract_flat": "in_playlist" if extract_flat else False,
             "socket_timeout": 15,
         }
-
-        # FFmpeg location
-        custom_ffmpeg = config.get("custom_ffmpeg_path")
-        bin_dir = FFmpegHelper.get_bin_dir()
-        ffmpeg_bin = FFmpegHelper.get_ffmpeg_path(custom_ffmpeg)
-        if bin_dir:
-            opts["ffmpeg_location"] = bin_dir
-        elif ffmpeg_bin:
-            opts["ffmpeg_location"] = ffmpeg_bin
-
-        # Cookies
-        browser = config.get("cookies_browser", "none")
-        if browser and browser != "none":
-            if browser == "custom":
-                custom_file = config.get("custom_cookies_file", "")
-                if custom_file:
-                    opts["cookiefile"] = custom_file
-            else:
-                opts["cookiesfrombrowser"] = (browser,)
-
-        # Proxy
-        proxy = config.get("proxy_url", "")
-        if proxy:
-            opts["proxy"] = proxy
-
+        opts.update(build_base_ydl_opts())
         return opts
 
     @classmethod

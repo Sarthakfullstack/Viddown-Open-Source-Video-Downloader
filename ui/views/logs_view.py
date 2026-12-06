@@ -1,4 +1,6 @@
 import time
+import threading
+import tkinter as tk
 import customtkinter as ctk
 from tkinter import messagebox
 from ..theme import *
@@ -83,9 +85,21 @@ class LogsView(ctk.CTkFrame):
     def append_log(self, message: str):
         timestamp = time.strftime("%H:%M:%S")
         formatted = f"[{timestamp}] {message}\n"
-        self.txt_logs.insert("end", formatted)
-        if bool(self.chk_autoscroll.get()):
-            self.txt_logs.see("end")
+        if threading.current_thread() is not threading.main_thread():
+            try:
+                self.after(0, lambda text=formatted: self._append_log_ui(text))
+            except (tk.TclError, RuntimeError):
+                pass
+        else:
+            self._append_log_ui(formatted)
+
+    def _append_log_ui(self, formatted: str):
+        try:
+            self.txt_logs.insert("end", formatted)
+            if bool(self.chk_autoscroll.get()):
+                self.txt_logs.see("end")
+        except tk.TclError:
+            pass
 
     def _copy_logs(self):
         text = self.txt_logs.get("1.0", "end")

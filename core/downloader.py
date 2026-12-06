@@ -1,12 +1,13 @@
 import os
+import re
 import sys
 import time
 import threading
 from typing import Callable, Optional, Dict, Any, List
 import yt_dlp
 from .config import config
-from .ffmpeg_helper import FFmpegHelper
 from .history import history
+from .ytdlp_utils import build_base_ydl_opts
 
 class DownloadTask:
     """Represents an active or queued download job."""
@@ -64,62 +65,36 @@ class DownloadTask:
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 
-    def _run(self):
-        self.status = "Starting"
-        out_dir = self.custom_outdir or config.get("download_directory")
-        os.makedirs(out_dir, exist_ok=True)
-
+    def _build_ydl_opts(self, out_dir: str, logger: "YtDlpCustomLogger", allow_subs: bool = True) -> Dict[str, Any]:
         filename_tmpl = config.get("filename_template", "%(title)s.%(ext)s")
         outtmpl = os.path.join(out_dir, filename_tmpl)
 
-        # Build options
+        is_playlist_job = bool(self.playlist_items) or ("playlist?" in self.url.lower())
+
         ydl_opts: Dict[str, Any] = {
             "outtmpl": outtmpl,
             "quiet": False,
             "no_warnings": False,
             "nocheckcertificate": False,
-            "ignoreerrors": True,  # Continue past subtitle/thumbnail failures
+            "ignoreerrors": is_playlist_job,
             "progress_hooks": [self._progress_hook],
             "postprocessor_hooks": [self._postprocessor_hook],
-            "logger": YtDlpCustomLogger(self.on_log)
+            "logger": logger,
         }
-
-        # FFmpeg
-        custom_ffmpeg = config.get("custom_ffmpeg_path")
-        bin_dir = FFmpegHelper.get_bin_dir()
-        ffmpeg_bin = FFmpegHelper.get_ffmpeg_path(custom_ffmpeg)
-        if bin_dir:
-            ydl_opts["ffmpeg_location"] = bin_dir
-        elif ffmpeg_bin:
-            ydl_opts["ffmpeg_location"] = ffmpeg_bin
-
-        # Cookies
-        browser = config.get("cookies_browser", "none")
-        if browser and browser != "none":
-            if browser == "custom":
-                custom_file = config.get("custom_cookies_file", "")
-                if custom_file and os.path.exists(custom_file):
-                    ydl_opts["cookiefile"] = custom_file
-            else:
-                ydl_opts["cookiesfrombrowser"] = (browser,)
+        ydl_opts.update(build_base_ydl_opts())
 
         # Rate Limit
         speed_limit = config.get("speed_limit_mbps", 0)
         if speed_limit and speed_limit > 0:
             ydl_opts["ratelimit"] = int(speed_limit * 1024 * 1024)
 
-        # Proxy
-        proxy = config.get("proxy_url", "")
-        if proxy:
-            ydl_opts["proxy"] = proxy
-
         # Playlist range
         if self.playlist_items:
             ydl_opts["playlist_items"] = self.playlist_items
 
         # Subtitles
-        download_subs = self.subtitles if self.subtitles is not None else config.get("download_subtitles", False)
-        embed_subs = self.embed_subs if self.embed_subs is not None else config.get("embed_subtitles", False)
+        download_subs = allow_subs and (self.subtitles if self.subtitles is not None else config.get("download_subtitles", False))
+        embed_subs = allow_subs and (self.embed_subs if self.embed_subs is not None else config.get("embed_subtitles", False))
         if download_subs or embed_subs:
             ydl_opts["writesubtitles"] = True
             ydl_opts["writeautomaticsub"] = config.get("auto_generated_subtitles", True)
@@ -130,7 +105,6 @@ class DownloadTask:
 
         # Mode setup
         if self.mode == "audio":
-            # Extract pure audio
             ydl_opts["format"] = "bestaudio/best"
             audio_fmt = self.format_ext.lower()
             bitrate = self.audio_quality.replace("k", "").strip() if self.audio_quality else "320"
@@ -141,12 +115,9 @@ class DownloadTask:
                 "preferredquality": bitrate,
             })
         else:
-            # Video mode
             res = self.quality
             if res and res != "Best (Auto)":
-                # Extract numeric height from strings like "2160p (4K)", "1080p", "720p (HD)"
-                import re
-                match = re.search(r'(\d+)\s*p', res)
+                match = re.search(r"(\d+)\s*p", res)
                 if match:
                     h = match.group(1)
                     ydl_opts["format"] = f"bestvideo[height<={h}]+bestaudio/best[height<={h}]/best"
@@ -155,7 +126,6 @@ class DownloadTask:
             else:
                 ydl_opts["format"] = "bestvideo+bestaudio/best"
 
-            # Merge container
             video_fmt = self.format_ext.lower()
             ydl_opts["merge_output_format"] = video_fmt
 
@@ -176,62 +146,88 @@ class DownloadTask:
         if postprocessors:
             ydl_opts["postprocessors"] = postprocessors
 
+        return ydl_opts
+
+    def _run(self):
+        self.status = "Starting"
+        out_dir = self.custom_outdir or config.get("download_directory")
+        os.makedirs(out_dir, exist_ok=True)
+
+        logger = YtDlpCustomLogger(self.on_log)
+        ydl_opts = self._build_ydl_opts(out_dir, logger, allow_subs=True)
+
         # Run extraction and download
         try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                if self.is_cancelled:
-                    return
+            info = None
+            try:
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    if self.is_cancelled:
+                        return
 
-                self.status = "Downloading"
-                info = ydl.extract_info(self.url, download=True)
+                    self.status = "Downloading"
+                    info = ydl.extract_info(self.url, download=True)
+            except yt_dlp.utils.DownloadError as sub_err:
+                # Retry without subtitles if subtitle download was rate-limited / unavailable
+                err_lower = str(sub_err).lower()
+                subs_enabled = ydl_opts.get("writesubtitles", False)
+                if subs_enabled and ("subtitle" in err_lower or "429" in err_lower):
+                    if self.on_log:
+                        self.on_log("[Warning] Subtitle download failed/rate-limited; retrying download without subtitles...")
+                    retry_opts = self._build_ydl_opts(out_dir, logger, allow_subs=False)
+                    with yt_dlp.YoutubeDL(retry_opts) as ydl:
+                        if self.is_cancelled:
+                            return
+                        info = ydl.extract_info(self.url, download=True)
+                else:
+                    raise
 
-                # Handle None return (can happen with ignoreerrors when subs fail)
-                if not info:
+            if not info:
+                if ydl_opts.get("ignoreerrors"):
                     info = {}
+                else:
+                    raise RuntimeError(logger.last_error or "Download failed: no media information returned.")
 
-                # Determine output path using multiple strategies
-                filepath = self._resolve_filepath(info, out_dir)
+            # Determine output path using multiple strategies
+            filepath = self._resolve_filepath(info, out_dir)
+            if not filepath or not os.path.exists(filepath):
+                raise RuntimeError(logger.last_error or "Download completed without creating an output file.")
 
-                filesize = 0
-                if filepath and os.path.exists(filepath):
-                    filesize = os.path.getsize(filepath)
+            filesize = os.path.getsize(filepath)
+            filesize_mb = f"{filesize / (1024 * 1024):.2f} MB" if filesize else "N/A"
 
-                filesize_mb = f"{filesize / (1024 * 1024):.2f} MB" if filesize else "N/A"
+            self.downloaded_file = filepath
+            self.status = "Completed"
 
-                self.downloaded_file = filepath
-                self.status = "Completed"
+            # Record in history
+            history_entry = {
+                "url": self.url,
+                "title": info.get("title", self.title or "Downloaded Media"),
+                "uploader": info.get("uploader", "Unknown"),
+                "thumbnail": info.get("thumbnail", self.thumbnail),
+                "duration_string": info.get("duration_string", ""),
+                "format": self.mode,
+                "quality": self.quality if self.mode == "video" else f"{self.format_ext} ({self.audio_quality})",
+                "filepath": filepath,
+                "filesize_bytes": filesize,
+                "filesize_str": filesize_mb,
+                "status": "Completed"
+            }
+            history.add_entry(history_entry)
 
-                # Record in history
-                history_entry = {
-                    "url": self.url,
-                    "title": info.get("title", self.title or "Downloaded Media"),
-                    "uploader": info.get("uploader", "Unknown"),
-                    "thumbnail": info.get("thumbnail", self.thumbnail),
-                    "duration_string": info.get("duration_string", ""),
-                    "format": self.mode,
-                    "quality": self.quality if self.mode == "video" else f"{self.format_ext} ({self.audio_quality})",
+            if config.get("open_folder_on_finish", False) and filepath:
+                try:
+                    if os.name == "nt":
+                        os.system(f'explorer /select,"{filepath}"')
+                except Exception:
+                    pass
+
+            if self.on_finish:
+                self.on_finish({
+                    "status": "Completed",
                     "filepath": filepath,
-                    "filesize_bytes": filesize,
-                    "filesize_str": filesize_mb,
-                    "status": "Completed"
-                }
-                history.add_entry(history_entry)
-
-                if config.get("open_folder_on_finish", False) and filepath:
-                    try:
-                        folder = os.path.dirname(filepath)
-                        if os.name == "nt":
-                            os.system(f'explorer /select,"{filepath}"')
-                    except Exception:
-                        pass
-
-                if self.on_finish:
-                    self.on_finish({
-                        "status": "Completed",
-                        "filepath": filepath,
-                        "title": info.get("title", self.title),
-                        "filesize_str": filesize_mb
-                    })
+                    "title": info.get("title", self.title),
+                    "filesize_str": filesize_mb
+                })
 
         except Exception as e:
             if self.is_cancelled:
@@ -339,38 +335,49 @@ class DownloadTask:
                         return filepath
 
         # Strategy 4: filename tracked from progress hook
+        media_exts = (".mp4", ".mkv", ".webm", ".mp3", ".m4a", ".flac", ".aac", ".wav", ".opus")
         if self._last_filename:
-            # The progress hook filename may be the pre-merge temp file;
-            # try to find the final output in the same directory
             hook_dir = os.path.dirname(self._last_filename)
             hook_base = os.path.splitext(os.path.basename(self._last_filename))[0]
-            # Strip format suffixes like .f399, .f251 from temp names
-            for suffix in [".f399", ".f251", ".f140", ".f137", ".f248", ".f303", ".f271"]:
-                if hook_base.endswith(suffix):
-                    hook_base = hook_base[: -len(suffix)]
-                    break
+            # Strip any yt-dlp format suffix like .f399, .f251, .f140, etc.
+            hook_base = re.sub(r"\.f\d+$", "", hook_base)
 
             search_dir = hook_dir or out_dir
+            preferred_file = os.path.join(search_dir, f"{hook_base}.{self.format_ext.lower()}")
+            if os.path.isfile(preferred_file):
+                return preferred_file
+
             if os.path.isdir(search_dir):
+                fallback_temp = ""
                 for fname in os.listdir(search_dir):
                     full = os.path.join(search_dir, fname)
                     if os.path.isfile(full) and fname.startswith(hook_base):
-                        ext = os.path.splitext(fname)[1].lower()
-                        if ext in (".mp4", ".mkv", ".webm", ".mp3", ".m4a", ".flac", ".aac", ".wav", ".opus"):
-                            return full
+                        stem, ext = os.path.splitext(fname)
+                        if ext.lower() in media_exts:
+                            if re.search(r"\.f\d+$", stem):
+                                if not fallback_temp:
+                                    fallback_temp = full
+                            else:
+                                return full
+                if fallback_temp:
+                    return fallback_temp
 
-        # Strategy 5: scan output directory for recently created file matching title
-        title = info.get("title", "")
+        # Strategy 5: scan output directory for recently created media file matching title
+        title = info.get("title", "") or self.title
         if title and os.path.isdir(out_dir):
-            import glob
+            norm_prefix = re.sub(r"[^a-zA-Z0-9]+", "", title[:30]).lower()
             candidates = []
             for fname in os.listdir(out_dir):
                 full = os.path.join(out_dir, fname)
-                if os.path.isfile(full) and title[:30] in fname:
-                    candidates.append((os.path.getmtime(full), full))
+                stem, ext = os.path.splitext(fname)
+                if os.path.isfile(full) and ext.lower() in media_exts:
+                    norm_fname = re.sub(r"[^a-zA-Z0-9]+", "", fname).lower()
+                    if (title[:30] in fname) or (norm_prefix and norm_prefix in norm_fname):
+                        is_temp = 1 if re.search(r"\.f\d+$", stem) else 0
+                        candidates.append((is_temp, -os.path.getmtime(full), full))
             if candidates:
-                candidates.sort(reverse=True)
-                return candidates[0][1]
+                candidates.sort()
+                return candidates[0][2]
 
         return filepath
 
@@ -389,6 +396,7 @@ class YtDlpCustomLogger:
 
     def __init__(self, callback: Optional[Callable[[str], None]]):
         self.callback = callback
+        self.last_error: str = ""
 
     def debug(self, msg: str):
         if self.callback and not msg.startswith("[debug] "):
@@ -403,5 +411,6 @@ class YtDlpCustomLogger:
             self.callback(f"[Warning] {msg}")
 
     def error(self, msg: str):
+        self.last_error = msg
         if self.callback:
             self.callback(f"[Error] {msg}")

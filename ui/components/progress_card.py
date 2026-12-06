@@ -144,7 +144,10 @@ class ProgressCard(ctk.CTkFrame):
         self.percent_lbl.configure(text=f"{percent:.1f}%")
         self.size_lbl.configure(text=f"{downloaded_str} / {total_str}")
         self.eta_lbl.configure(text=f"ETA: {eta_str}")
-        self.set_status("DOWNLOADING", COLOR_INFO)
+        if speed_str == "Processing...":
+            self.set_status("PROCESSING", COLOR_WARNING)
+        else:
+            self.set_status("DOWNLOADING", COLOR_INFO)
 
         # Track Peak Speed
         if speed_mbps > self.peak_speed_mbps:
@@ -188,7 +191,11 @@ class ProgressCard(ctk.CTkFrame):
 
     def set_failed(self, error_msg: str):
         self.set_status("FAILED", COLOR_DANGER)
-        self.speed_val_lbl.configure(text="Error")
+        short_err = (error_msg or "Unknown error").strip().splitlines()[-1]
+        if len(short_err) > 75:
+            short_err = short_err[:72] + "..."
+        self.speed_val_lbl.configure(text=short_err)
+        self.eta_lbl.configure(text="Failed")
         self.btn_cancel.pack_forget()
 
     def set_cancelled(self):
