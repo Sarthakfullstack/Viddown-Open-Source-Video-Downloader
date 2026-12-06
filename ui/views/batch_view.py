@@ -1,5 +1,7 @@
 import os
+import queue
 import threading
+import tkinter as tk
 from typing import Optional, List, Dict, Any
 import customtkinter as ctk
 from tkinter import messagebox
@@ -18,8 +20,26 @@ class BatchView(ctk.CTkFrame):
         self.log_callback = log_callback
         self.playlist_data: Optional[Dict[str, Any]] = None
         self.tasks: List[DownloadTask] = []
+        self._ui_queue: "queue.Queue" = queue.Queue()
 
         self._build_ui()
+        self.after(50, self._poll_ui_queue)
+
+    def _poll_ui_queue(self):
+        while True:
+            try:
+                fn = self._ui_queue.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                fn()
+            except Exception as e:
+                if self.log_callback:
+                    self.log_callback(f"[Batch UI Error] {e}")
+        try:
+            self.after(50, self._poll_ui_queue)
+        except tk.TclError:
+            pass
 
     def _build_ui(self):
         self.scroll_container = ctk.CTkScrollableFrame(self, fg_color="transparent")
@@ -196,12 +216,12 @@ class BatchView(ctk.CTkFrame):
         self.pl_summary_lbl.configure(text="Extracting playlist entries...")
 
         def on_success(data: Dict[str, Any]):
-            self.after(0, lambda: self._apply_playlist(data))
+            self._ui_queue.put(lambda d=data: self._apply_playlist(d))
 
         def on_error(err: str):
-            self.after(0, lambda: self._apply_playlist_error(err))
+            self._ui_queue.put(lambda e=err: self._apply_playlist_error(e))
 
-        InfoFetcher.fetch_info_async(url, on_success, on_error)
+        InfoFetcher.fetch_info_async(url, on_success, on_error, allow_playlist=True)
 
     def _apply_playlist(self, data: Dict[str, Any]):
         self.btn_load_playlist.configure(state="normal", text="Load Playlist")
@@ -241,9 +261,9 @@ class BatchView(ctk.CTkFrame):
                 audio_quality="320k",
                 playlist_items=pl_items,
                 embed_thumb=bool(self.chk_batch_meta.get()),
-                on_progress=lambda d, c=card: self.after(0, lambda d=d, c=c: c.update_progress(d.get("percent", 0), d.get("speed_str", ""), d.get("downloaded_str", ""), d.get("total_str", ""), d.get("eta_str", ""), d.get("speed_mbps", 0.0))),
-                on_finish=lambda res, c=card: self.after(0, lambda res=res, c=c: c.set_completed(res.get("filepath", ""))),
-                on_error=lambda err, c=card: self.after(0, lambda err=err, c=c: c.set_failed(err)),
+                on_progress=lambda d, c=card: self._ui_queue.put(lambda d=d, c=c: c.update_progress(d.get("percent", 0), d.get("speed_str", ""), d.get("downloaded_str", ""), d.get("total_str", ""), d.get("eta_str", ""), d.get("speed_mbps", 0.0))),
+                on_finish=lambda res, c=card: self._ui_queue.put(lambda res=res, c=c: c.set_completed(res.get("filepath", ""))),
+                on_error=lambda err, c=card: self._ui_queue.put(lambda err=err, c=c: c.set_failed(err)),
                 on_log=self.log_callback
             )
             card.on_cancel = task.cancel
@@ -269,9 +289,9 @@ class BatchView(ctk.CTkFrame):
                     format_ext=fmt,
                     audio_quality="320k",
                     embed_thumb=bool(self.chk_batch_meta.get()),
-                    on_progress=lambda d, c=card: self.after(0, lambda d=d, c=c: c.update_progress(d.get("percent", 0), d.get("speed_str", ""), d.get("downloaded_str", ""), d.get("total_str", ""), d.get("eta_str", ""), d.get("speed_mbps", 0.0))),
-                    on_finish=lambda res, c=card: self.after(0, lambda res=res, c=c: c.set_completed(res.get("filepath", ""))),
-                    on_error=lambda err, c=card: self.after(0, lambda err=err, c=c: c.set_failed(err)),
+                    on_progress=lambda d, c=card: self._ui_queue.put(lambda d=d, c=c: c.update_progress(d.get("percent", 0), d.get("speed_str", ""), d.get("downloaded_str", ""), d.get("total_str", ""), d.get("eta_str", ""), d.get("speed_mbps", 0.0))),
+                    on_finish=lambda res, c=card: self._ui_queue.put(lambda res=res, c=c: c.set_completed(res.get("filepath", ""))),
+                    on_error=lambda err, c=card: self._ui_queue.put(lambda err=err, c=c: c.set_failed(err)),
                     on_log=self.log_callback
                 )
                 card.on_cancel = task.cancel

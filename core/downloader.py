@@ -69,13 +69,14 @@ class DownloadTask:
         filename_tmpl = config.get("filename_template", "%(title)s.%(ext)s")
         outtmpl = os.path.join(out_dir, filename_tmpl)
 
-        is_playlist_job = bool(self.playlist_items) or ("playlist?" in self.url.lower())
+        is_playlist_job = bool(self.playlist_items) or ("/playlist?" in self.url.lower())
 
         ydl_opts: Dict[str, Any] = {
             "outtmpl": outtmpl,
             "quiet": False,
             "no_warnings": False,
             "nocheckcertificate": False,
+            "noplaylist": not is_playlist_job,
             "ignoreerrors": is_playlist_job,
             "progress_hooks": [self._progress_hook],
             "postprocessor_hooks": [self._postprocessor_hook],

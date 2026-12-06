@@ -27,21 +27,23 @@ class InfoFetcher:
     """Fetches media information and available stream formats asynchronously."""
 
     @staticmethod
-    def _build_ydl_opts(extract_flat: bool = False) -> Dict[str, Any]:
+    def _build_ydl_opts(extract_flat: bool = False, allow_playlist: bool = False) -> Dict[str, Any]:
         opts: Dict[str, Any] = {
             "quiet": True,
             "no_warnings": True,
             "skip_download": True,
-            "extract_flat": "in_playlist" if extract_flat else False,
+            "noplaylist": not allow_playlist,
+            "extract_flat": "in_playlist" if (extract_flat or allow_playlist) else False,
             "socket_timeout": 15,
         }
         opts.update(build_base_ydl_opts())
         return opts
 
     @classmethod
-    def fetch_info_sync(cls, url: str, is_playlist_check: bool = True) -> Dict[str, Any]:
+    def fetch_info_sync(cls, url: str, allow_playlist: bool = False) -> Dict[str, Any]:
         """Synchronously extracts video or playlist info."""
-        ydl_opts = cls._build_ydl_opts()
+        is_explicit_playlist = allow_playlist or ("/playlist?" in url.lower())
+        ydl_opts = cls._build_ydl_opts(extract_flat=is_explicit_playlist, allow_playlist=is_explicit_playlist)
 
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=False)
@@ -117,11 +119,17 @@ class InfoFetcher:
             }
 
     @classmethod
-    def fetch_info_async(cls, url: str, on_success: Callable[[Dict[str, Any]], None], on_error: Callable[[str], None]) -> threading.Thread:
+    def fetch_info_async(
+        cls,
+        url: str,
+        on_success: Callable[[Dict[str, Any]], None],
+        on_error: Callable[[str], None],
+        allow_playlist: bool = False,
+    ) -> threading.Thread:
         """Runs fetch_info in a worker thread."""
         def worker():
             try:
-                data = cls.fetch_info_sync(url)
+                data = cls.fetch_info_sync(url, allow_playlist=allow_playlist)
                 on_success(data)
             except Exception as e:
                 on_error(str(e))

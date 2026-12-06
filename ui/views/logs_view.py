@@ -1,6 +1,9 @@
+import os
 import time
+import queue
 import threading
 import tkinter as tk
+from pathlib import Path
 import customtkinter as ctk
 from tkinter import messagebox
 from ..theme import *
@@ -10,7 +13,9 @@ class LogsView(ctk.CTkFrame):
 
     def __init__(self, master, **kwargs):
         super().__init__(master, fg_color="transparent", **kwargs)
+        self._log_queue: "queue.Queue[str]" = queue.Queue()
         self._build_ui()
+        self.after(100, self._poll_log_queue)
 
     def _build_ui(self):
         container = ctk.CTkFrame(self, fg_color="transparent")
@@ -82,14 +87,23 @@ class LogsView(ctk.CTkFrame):
         # Initial Welcome Log
         self.append_log("[System] Application initialized and ready.")
 
+    def _poll_log_queue(self):
+        while True:
+            try:
+                formatted = self._log_queue.get_nowait()
+            except queue.Empty:
+                break
+            self._append_log_ui(formatted)
+        try:
+            self.after(100, self._poll_log_queue)
+        except tk.TclError:
+            pass
+
     def append_log(self, message: str):
         timestamp = time.strftime("%H:%M:%S")
         formatted = f"[{timestamp}] {message}\n"
         if threading.current_thread() is not threading.main_thread():
-            try:
-                self.after(0, lambda text=formatted: self._append_log_ui(text))
-            except (tk.TclError, RuntimeError):
-                pass
+            self._log_queue.put(formatted)
         else:
             self._append_log_ui(formatted)
 
@@ -100,6 +114,14 @@ class LogsView(ctk.CTkFrame):
                 self.txt_logs.see("end")
         except tk.TclError:
             pass
+        if any(tag in formatted for tag in ("[System]", "[Fetch]", "[Error]", "[Download Error]", "[Warning]", "[Success]", "[Extension]")):
+            try:
+                log_path = Path(os.path.expanduser("~")) / ".ytdlp_gui" / "app.log"
+                log_path.parent.mkdir(parents=True, exist_ok=True)
+                with open(log_path, "a", encoding="utf-8") as f:
+                    f.write(formatted)
+            except Exception:
+                pass
 
     def _copy_logs(self):
         text = self.txt_logs.get("1.0", "end")

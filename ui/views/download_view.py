@@ -1,5 +1,7 @@
 import os
+import queue
 import threading
+import tkinter as tk
 from typing import Optional, Dict, Any
 import customtkinter as ctk
 from tkinter import filedialog, messagebox
@@ -20,9 +22,28 @@ class DownloadView(ctk.CTkFrame):
         self.current_video_info: Optional[Dict[str, Any]] = None
         self.active_task: Optional[DownloadTask] = None
         self.tasks = []
+        self._fetch_gen = 0
+        self._ui_queue: "queue.Queue[tuple]" = queue.Queue()
         self.placeholder_img = create_placeholder_image(200, 112)
 
         self._build_ui()
+        self.after(50, self._poll_ui_queue)
+
+    def _poll_ui_queue(self):
+        while True:
+            try:
+                fn = self._ui_queue.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                fn()
+            except Exception as e:
+                if self.log_callback:
+                    self.log_callback(f"[UI Error] {e}")
+        try:
+            self.after(50, self._poll_ui_queue)
+        except tk.TclError:
+            pass
 
     def _build_ui(self):
         # Scrollable container for flexible screen sizes
@@ -320,18 +341,22 @@ class DownloadView(ctk.CTkFrame):
         if not url:
             return
 
+        self._fetch_gen += 1
+        gen = self._fetch_gen
+
         self.btn_fetch.configure(state="disabled", text="Loading...")
         self.video_title_lbl.configure(text="Fetching stream information...")
         self.video_meta_lbl.configure(text="Contacting extractor...")
+        if self.log_callback:
+            self.log_callback(f"[Fetch] Extracting stream info: {url}")
 
         def on_success(data: Dict[str, Any]):
-            # Dispatch to main thread
-            self.after(0, lambda: self._apply_info(data, auto_start))
+            self._ui_queue.put(lambda g=gen, d=data, a=auto_start: self._apply_info(d, a) if g == self._fetch_gen else None)
 
         def on_error(err: str):
-            self.after(0, lambda: self._apply_info_error(err))
+            self._ui_queue.put(lambda g=gen, e=err: self._apply_info_error(e) if g == self._fetch_gen else None)
 
-        InfoFetcher.fetch_info_async(url, on_success, on_error)
+        InfoFetcher.fetch_info_async(url, on_success, on_error, allow_playlist=False)
 
     def _apply_info(self, data: Dict[str, Any], auto_start: bool = False):
         self.btn_fetch.configure(state="normal", text="🔍 Fetch Info")
@@ -353,13 +378,13 @@ class DownloadView(ctk.CTkFrame):
             views = data.get("view_count_str", "0")
             self.pill_views.configure(text=f"👁 {views} views")
 
-        # Load Thumbnail (marshal back to main Tk thread)
+        # Load Thumbnail (marshal back to main Tk thread via queue)
         thumb_url = data.get("thumbnail")
         if thumb_url:
             ThumbnailLoader.load_async(
                 thumb_url,
                 target_size=(200, 112),
-                on_loaded=lambda img: self.after(0, lambda i=img: self.thumb_label.configure(image=i)),
+                on_loaded=lambda img: self._ui_queue.put(lambda i=img: self.thumb_label.configure(image=i)),
                 placeholder=self.placeholder_img
             )
         else:
@@ -448,9 +473,9 @@ class DownloadView(ctk.CTkFrame):
             embed_subs=embed_subs,
             title=title,
             thumbnail=thumb,
-            on_progress=lambda d, c=card: self.after(0, lambda d=d, c=c: self._on_task_progress(c, d)),
-            on_finish=lambda res, c=card: self.after(0, lambda res=res, c=c: self._on_task_finish(c, res)),
-            on_error=lambda err, c=card: self.after(0, lambda err=err, c=c: self._on_task_error(c, err)),
+            on_progress=lambda d, c=card: self._ui_queue.put(lambda d=d, c=c: self._on_task_progress(c, d)),
+            on_finish=lambda res, c=card: self._ui_queue.put(lambda res=res, c=c: self._on_task_finish(c, res)),
+            on_error=lambda err, c=card: self._ui_queue.put(lambda err=err, c=c: self._on_task_error(c, err)),
             on_log=self.log_callback
         )
         card.on_cancel = task.cancel
