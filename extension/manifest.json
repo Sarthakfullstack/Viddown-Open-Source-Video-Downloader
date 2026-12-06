@@ -1,17 +1,19 @@
 {
   "manifest_version": 3,
-  "name": "YT-DLP Universal Stream Downloader",
-  "version": "1.0.0",
-  "description": "Download any video stream from YouTube, Twitch, TikTok, Vimeo, and 1000+ sites directly with your Desktop YT-DLP Downloader.",
+  "name": "Viddown — Universal Stream Downloader",
+  "version": "2.0.0",
+  "description": "1-click 4K video, MP3 audio, playlist & live stream sniffer integration for your Viddown Desktop Downloader.",
   "permissions": [
     "activeTab",
+    "tabs",
     "contextMenus",
     "storage",
-    "scripting"
+    "scripting",
+    "webRequest"
   ],
   "host_permissions": [
-    "http://127.0.0.1:48922/*",
-    "http://localhost:48922/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*",
     "<all_urls>"
   ],
   "background": {
@@ -19,11 +21,19 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "YT-DLP Downloader",
+    "default_title": "Viddown Downloader (Alt+Shift+D)",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
+    }
+  },
+  "commands": {
+    "quick-send-video": {
+      "suggested_key": {
+        "default": "Alt+Shift+D"
+      },
+      "description": "Send current page/video to Viddown"
     }
   },
   "content_scripts": [

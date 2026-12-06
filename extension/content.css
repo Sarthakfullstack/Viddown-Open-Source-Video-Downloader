@@ -1,22 +1,27 @@
-/* YouTube Native-Style Action Button */
+/* YouTube Watch Page Split Action Button */
+.ytdlp-yt-split {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  margin-left: 8px !important;
+  z-index: 9999 !important;
+  font-family: "Roboto", "Segoe UI", Arial, sans-serif !important;
+}
+
 .ytdlp-yt-btn {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   background-color: #ff0033 !important;
   color: #ffffff !important;
-  font-family: "Roboto", "Segoe UI", Arial, sans-serif !important;
-  font-size: 14px !important;
-  font-weight: 500 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
   height: 36px !important;
-  padding: 0 16px !important;
-  border-radius: 18px !important;
+  padding: 0 12px 0 14px !important;
+  border-radius: 18px 0 0 18px !important;
   cursor: pointer !important;
   border: none !important;
-  margin-left: 8px !important;
   transition: background-color 0.2s ease !important;
-  z-index: 9999 !important;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.2) !important;
 }
 
 .ytdlp-yt-btn:hover {
@@ -24,10 +29,87 @@
 }
 
 .ytdlp-yt-btn svg {
-  width: 18px !important;
-  height: 18px !important;
+  width: 17px !important;
+  height: 17px !important;
   margin-right: 6px !important;
   fill: currentColor !important;
+}
+
+.ytdlp-yt-caret {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background-color: #d9002b !important;
+  color: #ffffff !important;
+  font-size: 11px !important;
+  height: 36px !important;
+  width: 28px !important;
+  border-radius: 0 18px 18px 0 !important;
+  border: none !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.22) !important;
+  cursor: pointer !important;
+}
+
+.ytdlp-yt-caret:hover {
+  background-color: #b30024 !important;
+}
+
+.ytdlp-dropdown {
+  position: absolute !important;
+  top: 42px !important;
+  right: 0 !important;
+  min-width: 185px !important;
+  background: #1a1b20 !important;
+  border: 1px solid #323542 !important;
+  border-radius: 10px !important;
+  padding: 6px !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55) !important;
+  z-index: 2147483645 !important;
+  display: none !important;
+}
+
+.ytdlp-dropdown.open {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+
+.ytdlp-drop-item {
+  background: transparent !important;
+  border: none !important;
+  color: #f3f4f6 !important;
+  text-align: left !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  padding: 8px 10px !important;
+  border-radius: 6px !important;
+  cursor: pointer !important;
+}
+
+.ytdlp-drop-item:hover {
+  background: #ff0033 !important;
+  color: #ffffff !important;
+}
+
+/* YouTube Shorts Rail Button */
+.ytdlp-shorts-btn {
+  width: 48px !important;
+  height: 48px !important;
+  border-radius: 50% !important;
+  background: #ff0033 !important;
+  color: #ffffff !important;
+  border: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  margin-top: 12px !important;
+  box-shadow: 0 4px 12px rgba(255, 0, 51, 0.4) !important;
+}
+
+.ytdlp-shorts-btn:hover {
+  background: #cc0029 !important;
+  transform: scale(1.06) !important;
 }
 
 /* Generic Video Floating Quick Download Pill */
@@ -35,30 +117,45 @@
   position: absolute !important;
   top: 12px !important;
   right: 12px !important;
-  background: rgba(18, 18, 20, 0.85) !important;
+  background: rgba(18, 18, 20, 0.88) !important;
   backdrop-filter: blur(8px) !important;
   color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
   border-radius: 20px !important;
-  padding: 6px 14px !important;
+  padding: 4px 6px 4px 10px !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-  font-size: 12px !important;
+  font-size: 11px !important;
   font-weight: 600 !important;
   display: flex !important;
   align-items: center !important;
   gap: 6px !important;
-  cursor: pointer !important;
   z-index: 2147483640 !important;
-  transition: all 0.2s ease !important;
-  opacity: 0.8 !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+  opacity: 0.78 !important;
+  transition: opacity 0.2s ease !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45) !important;
 }
 
 .ytdlp-floating-pill:hover {
   opacity: 1 !important;
+}
+
+.ytdlp-pill-action {
   background: #ff0033 !important;
-  border-color: #ff0033 !important;
-  transform: scale(1.04) !important;
+  color: #fff !important;
+  border: none !important;
+  border-radius: 14px !important;
+  padding: 3px 9px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+.ytdlp-pill-action.audio {
+  background: #2b2f3a !important;
+}
+
+.ytdlp-pill-action:hover {
+  filter: brightness(1.15) !important;
 }
 
 /* In-Page Toast Notification */
@@ -68,7 +165,7 @@
   right: 24px !important;
   background: #1e1f24 !important;
   color: #ffffff !important;
-  border-left: 4px solid #ff0033 !important;
+  border-left: 4px solid #10b981 !important;
   border-radius: 6px !important;
   padding: 12px 18px !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
@@ -76,7 +173,7 @@
   font-weight: 500 !important;
   box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important;
   z-index: 2147483647 !important;
-  animation: ytdlp-fade-in 0.3s ease forwards !important;
+  animation: ytdlp-fade-in 0.25s ease forwards !important;
 }
 
 @keyframes ytdlp-fade-in {

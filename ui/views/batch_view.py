@@ -156,6 +156,28 @@ class BatchView(ctk.CTkFrame):
         self.queue_container = ctk.CTkFrame(self.scroll_container, fg_color="transparent")
         self.queue_container.pack(fill="x", pady=(0, 20))
 
+    def load_urls_from_external(
+        self,
+        urls: List[str],
+        mode: str = "video",
+        format_ext: str = "mp4",
+        auto_start: bool = False,
+    ):
+        """Loads a list of URLs received from the browser extension into the batch queue."""
+        self.seg_batch_mode.set("Multiple URLs List")
+        self._on_batch_mode_switch("Multiple URLs List")
+
+        self.txt_urls.delete("1.0", "end")
+        self.txt_urls.insert("1.0", "\n".join(urls))
+
+        if mode == "audio":
+            self.opt_batch_format.set("Audio (M4A)" if format_ext == "m4a" else "Audio (MP3 - 320k)")
+        else:
+            self.opt_batch_format.set("Video (MKV - Best)" if format_ext == "mkv" else "Video (MP4 - Best)")
+
+        if auto_start:
+            self.start_batch()
+
     def _on_batch_mode_switch(self, mode: str):
         if "Playlist" in mode:
             self.multi_frame.pack_forget()

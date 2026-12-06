@@ -3,54 +3,110 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>YT-DLP Downloader</title>
+  <title>Viddown Companion</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
+  <!-- Header -->
   <div class="header">
     <div class="logo">
-      <span class="badge">YT-DLP</span>
-      <span class="title">Downloader</span>
+      <span class="badge">VIDDOWN</span>
+      <span class="pro-tag">2.0</span>
     </div>
-    <div id="bridge-status" class="status-indicator offline">
-      <span class="dot"></span>
-      <span id="status-text">Checking...</span>
+    <div class="header-right">
+      <div id="bridge-status" class="status-indicator offline">
+        <span class="dot"></span>
+        <span id="status-text">Checking...</span>
+      </div>
+      <button id="btn-toggle-settings" class="icon-btn" title="Extension Settings">⚙️</button>
     </div>
   </div>
 
+  <!-- Inline Settings Drawer -->
+  <div id="settings-drawer" class="drawer hidden">
+    <div class="drawer-title">Bridge Settings</div>
+    <div class="setting-row">
+      <label for="input-port">Desktop Bridge Port:</label>
+      <input type="number" id="input-port" value="48922" min="1024" max="65535">
+    </div>
+    <div class="setting-row">
+      <label class="toggle-container">
+        <input type="checkbox" id="chk-autostart">
+        <span>Auto-start download on send</span>
+      </label>
+    </div>
+    <div class="drawer-actions">
+      <span class="hint">Shortcut: Alt+Shift+D</span>
+      <button id="btn-save-settings" class="btn-mini">Save & Reconnect</button>
+    </div>
+  </div>
+
+  <!-- Current Page Card -->
   <div class="card">
     <div class="tab-info">
       <div id="video-title" class="video-title">Detecting active page...</div>
       <div id="video-url" class="video-url">--</div>
     </div>
 
-    <div class="actions-grid">
-      <button id="btn-download-video" class="btn btn-primary">
-        <span class="icon">🎬</span>
-        <span>Download Video (Best)</span>
-      </button>
+    <!-- Mode Switcher -->
+    <div class="mode-tabs">
+      <button id="tab-video" class="mode-tab active">🎬 Video</button>
+      <button id="tab-audio" class="mode-tab">🎵 Audio Only</button>
+    </div>
 
-      <button id="btn-download-audio" class="btn btn-secondary">
-        <span class="icon">🎵</span>
-        <span>Extract Audio (MP3)</span>
-      </button>
+    <!-- Quality & Format Controls -->
+    <div class="select-row">
+      <div class="select-group">
+        <label for="sel-quality">Quality</label>
+        <select id="sel-quality"></select>
+      </div>
+      <div class="select-group small">
+        <label for="sel-format">Format</label>
+        <select id="sel-format"></select>
+      </div>
+    </div>
 
-      <button id="btn-send-app" class="btn btn-outline">
-        <span class="icon">📥</span>
-        <span>Open in Desktop Downloader</span>
+    <div class="options-row">
+      <label class="toggle-container">
+        <input type="checkbox" id="chk-subs">
+        <span>Embed Subtitles (CC)</span>
+      </label>
+    </div>
+
+    <!-- Primary Actions -->
+    <div class="actions-row">
+      <button id="btn-download-now" class="btn btn-primary">
+        <span>⬇ Download Now</span>
+      </button>
+      <button id="btn-send-app" class="btn btn-outline" title="Load in Desktop App without starting">
+        <span>Open in App</span>
       </button>
     </div>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
+  <!-- Batch All Open Tabs Button -->
+  <button id="btn-batch-tabs" class="btn btn-secondary full-btn">
+    <span>📋 Queue All Open Video Tabs (<span id="open-tabs-count">0</span>)</span>
+  </button>
 
-  <div class="footer">
-    <label class="toggle-container">
-      <input type="checkbox" id="chk-autostart">
-      <span class="toggle-text">Auto-start on send</span>
-    </label>
-    <a href="#" id="link-options" class="settings-link">⚙️ Options</a>
+  <!-- Sniffed Network Streams Section -->
+  <div id="streams-section" class="card streams-card hidden">
+    <div class="section-header">
+      <span>📡 Detected Page Streams</span>
+      <button id="btn-clear-streams" class="text-btn">Clear</button>
+    </div>
+    <div id="streams-list" class="streams-list"></div>
   </div>
+
+  <!-- Recent Downloads from Desktop App -->
+  <div id="recent-section" class="card recent-card hidden">
+    <div class="section-header">
+      <span>🕒 Recent in Viddown</span>
+    </div>
+    <div id="recent-list" class="recent-list"></div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
 
   <script src="popup.js"></script>
 </body>

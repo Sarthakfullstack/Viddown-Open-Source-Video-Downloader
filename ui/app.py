@@ -1,5 +1,6 @@
 import os
 import sys
+import queue
 import tkinter as tk
 from typing import Dict, Any, Optional
 import customtkinter as ctk
@@ -35,17 +36,23 @@ class MainWindow(ctk.CTk):
         self.views = {}
         self.nav_buttons = {}
         self.current_view_key = "download"
+        self._ui_queue: "queue.Queue[tuple]" = queue.Queue()
 
         # Initialize Bridge Server for Browser Extensions
         self.bridge = None
         if config.get("bridge_enabled", True):
             port = config.get("bridge_port", 48922)
-            self.bridge = BridgeServer(port=port, on_new_url=self._on_extension_url_received)
+            self.bridge = BridgeServer(
+                port=port,
+                on_new_url=self._on_extension_url_received,
+                on_batch_urls=self._on_extension_batch_received,
+            )
             self.bridge.start()
 
         self._build_sidebar()
         self._build_views()
         self.show_view("download")
+        self.after(100, self._poll_ui_queue)
 
         # Handle window close
         self.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -174,27 +181,86 @@ class MainWindow(ctk.CTk):
             else:
                 btn.configure(fg_color="transparent", text_color=TEXT_PRIMARY_DARK)
 
+    def _poll_ui_queue(self):
+        """Processes queued extension events safely on the main Tk thread."""
+        self.process_ui_queue()
+        try:
+            self.after(100, self._poll_ui_queue)
+        except tk.TclError:
+            pass
+
+    def process_ui_queue(self):
+        """Drains pending UI actions from background threads."""
+        while True:
+            try:
+                kind, data = self._ui_queue.get_nowait()
+            except queue.Empty:
+                break
+
+            if kind == "download":
+                self._handle_extension_url(data)
+            elif kind == "batch":
+                self._handle_extension_batch(data)
+
     def _on_extension_url_received(self, data: Dict[str, Any]):
         """Triggered asynchronously when a URL arrives from the Brave Extension."""
+        if data.get("url", "").strip():
+            self._ui_queue.put(("download", data))
+
+    def _handle_extension_url(self, data: Dict[str, Any]):
         url = data.get("url", "").strip()
         if not url:
             return
 
         auto_start = data.get("auto_start", config.get("auto_start_from_extension", False))
+        mode = data.get("mode")
+        quality = data.get("quality")
+        format_ext = data.get("format_ext")
+        embed_subs = data.get("embed_subs")
 
-        # Ensure UI updates on main thread
-        def update():
-            # Bring window to front
-            self.deiconify()
-            self.lift()
-            self.focus_force()
+        self.deiconify()
+        self.lift()
+        self.focus_force()
 
-            self.show_view("download")
-            dl_view: DownloadView = self.views["download"]
-            dl_view.load_url_from_external(url, auto_start=auto_start)
-            self.views["logs"].append_log(f"[Extension] Received URL: {url}")
+        self.show_view("download")
+        dl_view: DownloadView = self.views["download"]
+        dl_view.load_url_from_external(
+            url,
+            auto_start=auto_start,
+            mode=mode,
+            quality=quality,
+            format_ext=format_ext,
+            embed_subs=embed_subs,
+        )
+        self.views["logs"].append_log(f"[Extension] Received URL ({mode or 'video'} / {quality or 'auto'}): {url}")
 
-        self.after(0, update)
+    def _on_extension_batch_received(self, data: Dict[str, Any]):
+        """Triggered asynchronously when a batch of URLs arrives from the extension."""
+        if data.get("urls"):
+            self._ui_queue.put(("batch", data))
+
+    def _handle_extension_batch(self, data: Dict[str, Any]):
+        urls = data.get("urls", [])
+        if not urls:
+            return
+
+        mode = data.get("mode", "video")
+        format_ext = data.get("format_ext", "mp4")
+        auto_start = data.get("auto_start", False)
+
+        self.deiconify()
+        self.lift()
+        self.focus_force()
+
+        self.show_view("batch")
+        batch_view: BatchView = self.views["batch"]
+        batch_view.load_urls_from_external(
+            urls=urls,
+            mode=mode,
+            format_ext=format_ext,
+            auto_start=auto_start,
+        )
+        self.views["logs"].append_log(f"[Extension] Queued {len(urls)} URLs into Batch view.")
 
     def _on_settings_reloaded(self):
         # Refresh download view defaults when settings are saved

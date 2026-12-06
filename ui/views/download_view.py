@@ -274,10 +274,45 @@ class DownloadView(ctk.CTkFrame):
         except Exception:
             pass
 
-    def load_url_from_external(self, url: str, auto_start: bool = False):
-        """Called when extension or external command sends a URL."""
+    def load_url_from_external(
+        self,
+        url: str,
+        auto_start: bool = False,
+        mode: Optional[str] = None,
+        quality: Optional[str] = None,
+        format_ext: Optional[str] = None,
+        embed_subs: Optional[bool] = None,
+    ):
+        """Called when extension or external command sends a URL with optional preset."""
         self.url_entry.delete(0, "end")
         self.url_entry.insert(0, url)
+
+        # Apply mode/format/quality presets if provided by extension
+        if mode == "audio":
+            self.seg_mode.set("Audio Only (MP3/FLAC)")
+            self._on_mode_change("Audio Only (MP3/FLAC)")
+            if format_ext and format_ext in ["mp3", "m4a", "flac", "aac", "wav", "opus"]:
+                self.opt_format.set(format_ext)
+            if quality:
+                for opt in ["320 kbps (High)", "256 kbps", "192 kbps (Medium)", "128 kbps (Standard)"]:
+                    if quality.replace("k", "").strip() in opt:
+                        self.opt_quality.set(opt)
+                        break
+        elif mode == "video":
+            self.seg_mode.set("Video (MP4/MKV)")
+            self._on_mode_change("Video (MP4/MKV)")
+            if format_ext and format_ext in ["mp4", "mkv", "webm"]:
+                self.opt_format.set(format_ext)
+            if quality:
+                self.opt_quality.set(quality)
+
+        if embed_subs is not None:
+            if embed_subs:
+                self.chk_subs.select()
+            else:
+                self.chk_subs.deselect()
+
+        self._pending_ext_quality = quality if mode == "video" else None
         self.fetch_info(auto_start=auto_start)
 
     def fetch_info(self, auto_start: bool = False):
@@ -330,11 +365,19 @@ class DownloadView(ctk.CTkFrame):
         else:
             self.thumb_label.configure(image=self.placeholder_img)
 
-        # Update available resolutions
+        # Update available resolutions (only in video mode, preserving any extension-requested target)
         resolutions = data.get("available_resolutions", [])
-        if resolutions:
+        is_audio = "Audio" in self.seg_mode.get()
+        if resolutions and not is_audio:
             self.opt_quality.configure(values=resolutions)
-            self.opt_quality.set(resolutions[0])
+            pending_q = getattr(self, "_pending_ext_quality", None)
+            self._pending_ext_quality = None
+            if pending_q:
+                # Match e.g. "1080p" inside "1080p (FHD)" or pick closest match
+                matched = next((r for r in resolutions if r == pending_q or r.split()[0] in pending_q), None)
+                self.opt_quality.set(matched or resolutions[0])
+            else:
+                self.opt_quality.set(resolutions[0])
 
         if auto_start:
             self.start_download()
