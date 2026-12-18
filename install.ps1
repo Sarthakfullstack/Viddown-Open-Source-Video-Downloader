@@ -1,13 +1,13 @@
 # =======================================================
 #  Viddown - One-Line Windows PowerShell Web Installer
-#  Usage: irm https://raw.githubusercontent.com/Sarthakbotmfs/Viddown-Open-Source-Video-Downloader/main/install.ps1 | iex
+#  Usage: irm https://raw.githubusercontent.com/Sarthakfullstack/Viddown-Open-Source-Video-Downloader/main/install.ps1 | iex
 # =======================================================
 
 $ErrorActionPreference = "Stop"
 
 $AppName       = "Viddown"
 $AppTitle      = "Viddown - Universal Media Downloader"
-$RepoOwner     = "Sarthakbotmfs"
+$RepoOwner     = "Sarthakfullstack"
 $RepoName      = "Viddown-Open-Source-Video-Downloader"
 $InstallDir    = "$env:LOCALAPPDATA\Programs\$AppName"
 $ExePath       = "$InstallDir\$AppName.exe"

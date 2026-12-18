@@ -71,6 +71,10 @@ build_exe.bat
 
 ---
 
-## License
+## License & Support
 
 Released under the [MIT License](LICENSE). Built by [Sarthak Tiwari](https://github.com/Sarthakfullstack).
+
+<a href="https://buymeachai.ezee.li/Sarthakbroke" target="_blank" rel="noopener noreferrer">
+  <img src="https://buymeachai.ezee.li/assets/images/buymeachai-button.png" alt="Buy Me A Chai" width="180">
+</a>
